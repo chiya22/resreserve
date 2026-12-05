@@ -14,7 +14,10 @@ import {
 import { buildMonthWeeks, isInMonth } from "@/lib/calendar/month-grid";
 import type { PublicMonthlyAvailability } from "@/lib/data/public-availability";
 import {
+  EXTERNAL_BOOKING_PAUSE_MESSAGE,
   PUBLIC_AVAILABILITY_MARK_LEGEND,
+  isExternalBookingPausedYearMonth,
+  isExternalBookingPausedYmd,
   publicAvailabilityMarkLabel,
   type PublicAvailabilityMark,
 } from "@/lib/public/availability-status";
@@ -99,6 +102,13 @@ export function PublicAvailabilityMonthView({
     [availability.closedDays],
   );
   const currentYearMonth = useMemo(() => calendarYearMonth(now), [now]);
+  const viewingYearMonth = useMemo(
+    () => calendarYearMonth(monthAnchor),
+    [monthAnchor],
+  );
+  const isBookingPausedForView = isExternalBookingPausedYearMonth(
+    viewingYearMonth,
+  );
   const canGoPrevMonth = !isYearMonthBefore(
     calendarYearMonth(addCalendarMonths(monthAnchor, -1)),
     currentYearMonth,
@@ -165,6 +175,14 @@ export function PublicAvailabilityMonthView({
             ▶
           </button>
         </div>
+        {isBookingPausedForView ? (
+          <p
+            role="status"
+            className="rounded-lg border-[0.5px] border-reservation-waitlist-border bg-reservation-waitlist-bg px-4 py-3 text-center text-[14px] font-medium leading-relaxed text-reservation-waitlist-text"
+          >
+            {EXTERNAL_BOOKING_PAUSE_MESSAGE}
+          </p>
+        ) : null}
         <ul className="flex flex-row flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[11px] text-text-secondary">
           {PUBLIC_AVAILABILITY_MARK_LEGEND.map((item) => (
             <li key={item.mark} className="flex items-center gap-1.5">
@@ -213,6 +231,8 @@ export function PublicAvailabilityMonthView({
                 else if (sunCol) cellBg = "bg-[#FFF5F5]";
                 else if (satCol) cellBg = "bg-[#F0F9FF]";
                 if (isClosedDay) cellBg = "bg-reservation-waitlist-bg/30";
+                // 受付停止月は全体を薄いグレーにして申込不可を視覚的に示す
+                if (isBookingPausedForView) cellBg = "bg-bg-hover";
 
                 const { year, month } = calendarYearMonth(date);
                 const dayNum = calendarDayOfMonth(date);
@@ -224,9 +244,12 @@ export function PublicAvailabilityMonthView({
                   inMonth &&
                   !isClosedDay &&
                   !isPastDay &&
+                  !isExternalBookingPausedYmd(dayKey) &&
                   isBookingRequestMark(mark);
                 const mutedPastContent =
-                  inMonth && isOnOrBeforeToday ? "opacity-40" : "";
+                  inMonth && (isOnOrBeforeToday || isBookingPausedForView)
+                    ? "opacity-40"
+                    : "";
 
                 const cellClassName = `relative box-border flex min-h-[88px] w-full flex-col items-center px-1 pb-2 pt-[5px] md:min-h-[96px] ${cellBg} border-b-[0.5px] border-r-[0.5px] border-border`;
 

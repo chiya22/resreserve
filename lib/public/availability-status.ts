@@ -187,6 +187,30 @@ export function isYearMonthQueryAbsent(
   return normalize(yearRaw) && normalize(monthRaw);
 }
 
+/** 外部公開の新規予約受付を一時停止する開始年月（この月以降） */
+export const EXTERNAL_BOOKING_PAUSE_FROM = {
+  year: 2027,
+  month: 1,
+} as const;
+
+export const EXTERNAL_BOOKING_PAUSE_FROM_YMD = "2027-01-01";
+
+export const EXTERNAL_BOOKING_PAUSE_MESSAGE =
+  "現在、2027年1月以降の新規ご予約の受付を一時停止しております。再開の際は改めてお知らせいたします。";
+
+/** 表示中の年月が受付停止対象（2027年1月以降）か */
+export function isExternalBookingPausedYearMonth(ym: {
+  year: number;
+  month: number;
+}): boolean {
+  return !isYearMonthBefore(ym, EXTERNAL_BOOKING_PAUSE_FROM);
+}
+
+/** 予約日（YYYY-MM-DD）が受付停止対象か */
+export function isExternalBookingPausedYmd(ymd: string): boolean {
+  return ymd >= EXTERNAL_BOOKING_PAUSE_FROM_YMD;
+}
+
 /** DB 行からカテゴリ label を収集 */
 export function collectCategoryLabelsFromReservationRow(row: {
   reservation_categories: {

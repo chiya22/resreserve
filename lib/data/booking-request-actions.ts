@@ -9,6 +9,10 @@ import {
 import { getPublicMonthlyAvailability } from "@/lib/data/public-availability";
 import { sendBookingRequestNotification } from "@/lib/email/send-booking-request-notification";
 import { CALENDAR_DISPLAY_TIMEZONE } from "@/lib/calendar/calendar-constants";
+import {
+  EXTERNAL_BOOKING_PAUSE_MESSAGE,
+  isExternalBookingPausedYmd,
+} from "@/lib/public/availability-status";
 import { err, ok, type Result } from "@/types/result";
 
 function parseYmdParts(ymd: string): { year: number; month: number; day: number } | null {
@@ -40,6 +44,10 @@ async function assertBookableDay(
 
   if (isPastDateInTokyo(input.reservation_date)) {
     return err("過去の日付には予約依頼できません");
+  }
+
+  if (isExternalBookingPausedYmd(input.reservation_date)) {
+    return err(EXTERNAL_BOOKING_PAUSE_MESSAGE);
   }
 
   const availability = await getPublicMonthlyAvailability(parts.year, parts.month);
