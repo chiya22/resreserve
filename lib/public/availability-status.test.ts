@@ -1,31 +1,37 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  EXTERNAL_BOOKING_PAUSE_ENABLED,
   isExternalBookingPausedYearMonth,
   isExternalBookingPausedYmd,
 } from "./availability-status";
 
 describe("isExternalBookingPausedYearMonth", () => {
-  it("受付停止が無効な場合は 2027年1月以降も対象外", () => {
-    expect(EXTERNAL_BOOKING_PAUSE_ENABLED).toBe(false);
+  it("2026年12月は受付停止対象外", () => {
     expect(isExternalBookingPausedYearMonth({ year: 2026, month: 12 })).toBe(
       false,
     );
+  });
+
+  it("2027年1月以降は受付停止対象", () => {
     expect(isExternalBookingPausedYearMonth({ year: 2027, month: 1 })).toBe(
-      false,
+      true,
+    );
+    expect(isExternalBookingPausedYearMonth({ year: 2027, month: 2 })).toBe(
+      true,
     );
     expect(isExternalBookingPausedYearMonth({ year: 2028, month: 1 })).toBe(
-      false,
+      true,
     );
   });
 });
 
 describe("isExternalBookingPausedYmd", () => {
-  it("受付停止が無効な場合は 2027-01-01 以降も対象外", () => {
-    expect(EXTERNAL_BOOKING_PAUSE_ENABLED).toBe(false);
+  it("2026-12-31 は受付停止対象外", () => {
     expect(isExternalBookingPausedYmd("2026-12-31")).toBe(false);
-    expect(isExternalBookingPausedYmd("2027-01-01")).toBe(false);
-    expect(isExternalBookingPausedYmd("2027-06-15")).toBe(false);
+  });
+
+  it("2027-01-01 以降は受付停止対象", () => {
+    expect(isExternalBookingPausedYmd("2027-01-01")).toBe(true);
+    expect(isExternalBookingPausedYmd("2027-06-15")).toBe(true);
   });
 });
