@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, useTransition, type FormEvent } from "react";
 
+import { BookingRequestNoticesStep } from "@/components/public/BookingRequestNoticesStep";
 import {
   BOOKING_REQUEST_EMAIL_MISMATCH_MESSAGE,
   BOOKING_REQUEST_SEATING_OPTIONS,
@@ -53,7 +54,7 @@ export function AvailabilityBookingRequestModal({
 }: AvailabilityBookingRequestModalProps) {
   const defaultStartTime = useMemo(() => buildDefaultStartTime(), []);
 
-  const [phase, setPhase] = useState<"form" | "success">("form");
+  const [phase, setPhase] = useState<"notices" | "form" | "success">("notices");
   const [error, setError] = useState<string | null>(null);
   const [emailConfirmError, setEmailConfirmError] = useState<string | null>(
     null,
@@ -162,8 +163,13 @@ export function AvailabilityBookingRequestModal({
         className="max-h-[min(92dvh,calc(100dvh-env(safe-area-inset-bottom)-2rem))] w-full max-w-[520px] overflow-y-auto overscroll-contain rounded-xl border-[0.5px] border-border bg-[#faf6ec] p-5 shadow-[0_8px_32px_rgba(0,0,0,0.12)] sm:p-6"
         role="dialog"
         aria-modal="true"
-        aria-labelledby={phase === "success" ? "booking-request-title" : undefined}
-        aria-label={phase === "success" ? undefined : "予約入力"}
+        aria-labelledby={
+          phase === "success"
+            ? "booking-request-title"
+            : phase === "notices"
+              ? "booking-request-notices-title"
+              : "booking-request-form-title"
+        }
         onClick={(e) => e.stopPropagation()}
       >
         {phase === "success" ? (
@@ -177,9 +183,11 @@ export function AvailabilityBookingRequestModal({
             <p className="text-sm leading-relaxed text-text-secondary">
               ご予約依頼を送信しました。
               <br />
-              内容を確認のうえ、担当者よりご連絡いたします。
+              ご入力のメールアドレスへ受付確認をお送りしています。
               <br />
-              しばらくお待ちください。
+              この時点では、ご予約はまだ確定しておりません。
+              <br />
+              内容を確認のうえ、担当者よりご連絡いたします。
             </p>
             <button
               type="button"
@@ -189,13 +197,25 @@ export function AvailabilityBookingRequestModal({
               閉じる
             </button>
           </div>
+        ) : phase === "notices" ? (
+          <BookingRequestNoticesStep
+            reservationDateLabel={formatReservationDateJa(reservationDate)}
+            onAgree={() => setPhase("form")}
+            onCancel={onClose}
+          />
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
+              <h2
+                id="booking-request-form-title"
+                className="text-[17px] font-medium text-text-primary"
+              >
+                予約入力
+              </h2>
               <div className="space-y-2 rounded-lg border-[0.5px] border-reservation-waitlist-border border-l-[3px] border-l-reservation-waitlist-border bg-reservation-waitlist-bg px-3 py-3 text-xs leading-relaxed text-reservation-waitlist-text">
                 <p>
-                  ※人数が変更になる場合は、前日までにお知らせください。当日の変更で人数が減る場合、お料理代は人数分ご請求させて頂きます。
+                  ※人数の変更は前日まで無料で承ります。当日に減る場合、お料理代はご予約の人数分を頂戴します。
                 </p>
-                <p>※前日、当日キャンセルは代金の100％を頂きます。</p>
+                <p>※前日キャンセルはお料理代の50%、当日・無断キャンセルはお料理代の100%を頂戴します。</p>
               </div>
 
               <div>

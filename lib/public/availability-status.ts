@@ -187,6 +187,9 @@ export function isYearMonthQueryAbsent(
   return normalize(yearRaw) && normalize(monthRaw);
 }
 
+/** 外部公開の新規予約受付停止。確認作業中は false。再開時は true に戻す */
+export const EXTERNAL_BOOKING_PAUSE_ENABLED = false;
+
 /** 外部公開の新規予約受付を一時停止する開始年月（この月以降） */
 export const EXTERNAL_BOOKING_PAUSE_FROM = {
   year: 2027,
@@ -203,11 +206,13 @@ export function isExternalBookingPausedYearMonth(ym: {
   year: number;
   month: number;
 }): boolean {
+  if (!EXTERNAL_BOOKING_PAUSE_ENABLED) return false;
   return !isYearMonthBefore(ym, EXTERNAL_BOOKING_PAUSE_FROM);
 }
 
 /** 予約日（YYYY-MM-DD）が受付停止対象か */
 export function isExternalBookingPausedYmd(ymd: string): boolean {
+  if (!EXTERNAL_BOOKING_PAUSE_ENABLED) return false;
   return ymd >= EXTERNAL_BOOKING_PAUSE_FROM_YMD;
 }
 
