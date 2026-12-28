@@ -2,10 +2,15 @@
 
 import { z } from "zod";
 
+import { startOfLocalDay } from "@/lib/calendar/week";
 import { getCurrentStaff } from "@/lib/data/auth";
 import { reservationSelectWithTable } from "@/lib/data/reservation-shared";
 import { isGoogleCalendarConfigured } from "@/lib/google-calendar/client";
 import { syncReservationToGoogleCalendar } from "@/lib/google-calendar/sync-reservation";
+import {
+  GOOGLE_CALENDAR_SYNC_SCOPES,
+  type GoogleCalendarSyncScope,
+} from "@/lib/google-calendar/sync-scope";
 import { createClient } from "@/lib/supabase/server";
 import { err, ok, type Result } from "@/types/result";
 import type { ReservationWithTable } from "@/types";
@@ -14,7 +19,10 @@ import type { ReservationWithTable } from "@/types";
 const CHUNK_SIZE = 20;
 const CONCURRENCY = 5;
 
-const offsetSchema = z.number().int().min(0);
+const syncChunkSchema = z.object({
+  offset: z.number().int().min(0),
+  scope: z.enum(GOOGLE_CALENDAR_SYNC_SCOPES),
+});
 
 export type GoogleCalendarBulkSyncChunk = {
   synced: number;
@@ -25,7 +33,7 @@ export type GoogleCalendarBulkSyncChunk = {
 
 async function syncBatch(rows: ReservationWithTable[]): Promise<number> {
   const results = await Promise.allSettled(
-    rows.map((row) => syncReservationToGoogleCalendar(row)),
+    rows.map((row) => syncReservationToGoogleCalendar(row, true)),
   );
   let failed = 0;
   for (const result of results) {
@@ -36,9 +44,10 @@ async function syncBatch(rows: ReservationWithTable[]): Promise<number> {
   return failed;
 }
 
-/** 過去分を含むすべての予約を、offset から一部ずつ Google カレンダーへ反映する（オーナーのみ） */
+/** 指定範囲の予約を、offset から一部ずつ Google カレンダーへ反映する（オーナーのみ） */
 export async function syncReservationsChunkToGoogleCalendar(
   offset: number,
+  scope: GoogleCalendarSyncScope,
 ): Promise<Result<GoogleCalendarBulkSyncChunk, string>> {
   const me = await getCurrentStaff();
   if (!me || me.role !== "owner") {
@@ -47,18 +56,22 @@ export async function syncReservationsChunkToGoogleCalendar(
   if (!isGoogleCalendarConfigured()) {
     return err("Google カレンダー連携の環境変数が設定されていません");
   }
-  const parsed = offsetSchema.safeParse(offset);
+  const parsed = syncChunkSchema.safeParse({ offset, scope });
   if (!parsed.success) {
-    return err("同期の開始位置が不正です");
+    return err("同期の指定が不正です");
   }
 
   const supabase = await createClient();
-  const { data, error, count } = await supabase
+  let query = supabase
     .from("reservations")
-    .select(reservationSelectWithTable, { count: "exact" })
+    .select(reservationSelectWithTable, { count: "exact" });
+  if (parsed.data.scope === "upcoming") {
+    query = query.gte("end_at", startOfLocalDay(new Date()).toISOString());
+  }
+  const { data, error, count } = await query
     .order("created_at", { ascending: true })
     .order("id", { ascending: true })
-    .range(parsed.data, parsed.data + CHUNK_SIZE - 1);
+    .range(parsed.data.offset, parsed.data.offset + CHUNK_SIZE - 1);
 
   if (error) {
     console.error("syncReservationsChunkToGoogleCalendar failed:", error);
@@ -77,8 +90,8 @@ export async function syncReservationsChunkToGoogleCalendar(
     return err("Google カレンダーへの同期に失敗しました。設定を確認してください。");
   }
 
-  const total = count ?? parsed.data + rows.length;
-  const end = parsed.data + rows.length;
+  const total = count ?? parsed.data.offset + rows.length;
+  const end = parsed.data.offset + rows.length;
   return ok({
     synced,
     failed,

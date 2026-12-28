@@ -106,12 +106,14 @@ async function isRetryable(response: Response): Promise<boolean> {
 
 async function requestEvents(
   method: "POST" | "PUT" | "DELETE",
-  eventId?: string,
-  body?: GoogleCalendarEvent,
+  eventId: string | undefined,
+  body: GoogleCalendarEvent | undefined,
+  shouldRetry: boolean,
 ): Promise<Response> {
+  const maxRetries = shouldRetry ? MAX_RETRIES : 0;
   for (let attempt = 0; ; attempt += 1) {
     const response = await sendEventsRequest(method, eventId, body);
-    if (attempt >= MAX_RETRIES || !(await isRetryable(response))) {
+    if (attempt >= maxRetries || !(await isRetryable(response))) {
       return response;
     }
     await new Promise((resolve) =>
@@ -154,18 +156,25 @@ async function ensureOk(response: Response, action: string): Promise<void> {
 
 export async function upsertGoogleCalendarEvent(
   event: GoogleCalendarEvent,
+  shouldRetry = false,
 ): Promise<void> {
-  const inserted = await requestEvents("POST", undefined, event);
+  const inserted = await requestEvents("POST", undefined, event, shouldRetry);
   if (inserted.status !== 409) {
     await ensureOk(inserted, "予定作成");
     return;
   }
   // 削除済みの予定も同じ ID が残るため、status: confirmed で上書きして復元する
-  await ensureOk(await requestEvents("PUT", event.id, event), "予定更新");
+  await ensureOk(
+    await requestEvents("PUT", event.id, event, shouldRetry),
+    "予定更新",
+  );
 }
 
-export async function deleteGoogleCalendarEvent(eventId: string): Promise<void> {
-  const response = await requestEvents("DELETE", eventId);
+export async function deleteGoogleCalendarEvent(
+  eventId: string,
+  shouldRetry = false,
+): Promise<void> {
+  const response = await requestEvents("DELETE", eventId, undefined, shouldRetry);
   if (response.status === 404 || response.status === 410) return;
   await ensureOk(response, "予定削除");
 }

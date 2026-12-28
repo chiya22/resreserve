@@ -21,7 +21,7 @@ import {
   notifyReservationCreated,
   notifyReservationUpdated,
 } from "@/lib/email/send-reservation-owner-notification";
-import { scheduleGoogleCalendarSync } from "@/lib/google-calendar/sync-reservation";
+import { syncReservationToGoogleCalendarNow } from "@/lib/google-calendar/sync-reservation";
 import { err, ok, type Result } from "@/types/result";
 import type { ReservationUpdate, ReservationWithTable } from "@/types";
 
@@ -95,13 +95,13 @@ export async function createReservation(
   }
 
   const created = data as ReservationWithTable;
-  // 後続のカテゴリ同期が失敗しても予約自体は作成済みのため、先に予約しておく
-  scheduleGoogleCalendarSync(created.id);
   const syncResult = await syncReservationCategoryAssignments(
     supabase,
     created.id,
     parsed.data.category_ids,
   );
+  // カテゴリ同期が失敗しても予約自体は作成済みのため、ここで同期する
+  await syncReservationToGoogleCalendarNow(created.id);
   if (!syncResult.ok) {
     return err(syncResult.error);
   }
@@ -219,9 +219,8 @@ export async function updateReservation(
       return err("予約の更新に失敗しました");
     }
 
-    scheduleGoogleCalendarSync(id);
-
     if (!categoryIdsToSync) {
+      await syncReservationToGoogleCalendarNow(id);
       revalidatePath("/calendar");
       const typed = data as ReservationWithTable;
       const actor = await getCurrentStaff();
@@ -236,10 +235,12 @@ export async function updateReservation(
       id,
       categoryIdsToSync,
     );
+    if (syncResult.ok || Object.keys(patch).length > 0) {
+      await syncReservationToGoogleCalendarNow(id);
+    }
     if (!syncResult.ok) {
       return err(syncResult.error);
     }
-    if (Object.keys(patch).length === 0) scheduleGoogleCalendarSync(id);
   }
 
   const { data: refetched, error: refetchError } = await supabase
@@ -291,7 +292,7 @@ export async function cancelReservation(
   }
 
   revalidatePath("/calendar");
-  scheduleGoogleCalendarSync(id);
+  await syncReservationToGoogleCalendarNow(id);
   const actor = await getCurrentStaff();
   queueOwnerNotify(notifyReservationCancelled(before, actor));
   return ok(undefined);

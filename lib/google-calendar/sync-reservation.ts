@@ -1,5 +1,3 @@
-import { after } from "next/server";
-
 import { getReservationById } from "@/lib/data/reservations";
 import type { ReservationWithTable } from "@/types";
 
@@ -16,29 +14,29 @@ import {
 
 export async function syncReservationToGoogleCalendar(
   row: ReservationWithTable,
+  shouldRetry = false,
 ): Promise<void> {
   if (!shouldSyncReservationToGoogleCalendar(row.status)) {
-    await deleteGoogleCalendarEvent(toGoogleCalendarEventId(row.id));
+    await deleteGoogleCalendarEvent(toGoogleCalendarEventId(row.id), shouldRetry);
     return;
   }
-  await upsertGoogleCalendarEvent(toGoogleCalendarEvent(row));
+  await upsertGoogleCalendarEvent(toGoogleCalendarEvent(row), shouldRetry);
 }
 
-/** レスポンス後に同期する。失敗しても予約操作自体は成功扱いのままログのみ残す */
-export function scheduleGoogleCalendarSync(reservationId: string): void {
+/** 予約操作の完了前に同期する。失敗しても予約操作自体は成功扱いのままログのみ残す */
+export async function syncReservationToGoogleCalendarNow(
+  reservationId: string,
+): Promise<void> {
   if (!isGoogleCalendarConfigured()) return;
 
-  after(async () => {
-    try {
-      // 連続した変更で古い内容が後から書き込まれないよう、最新の予約を読み直す
-      const latest = await getReservationById(reservationId);
-      if (!latest) return;
-      await syncReservationToGoogleCalendar(latest);
-    } catch (error) {
-      console.error("Google カレンダー同期でエラー:", {
-        reservationId,
-        message: error instanceof Error ? error.message : String(error),
-      });
-    }
-  });
+  try {
+    const latest = await getReservationById(reservationId);
+    if (!latest) return;
+    await syncReservationToGoogleCalendar(latest);
+  } catch (error) {
+    console.error("Google カレンダー同期でエラー:", {
+      reservationId,
+      message: error instanceof Error ? error.message : String(error),
+    });
+  }
 }
