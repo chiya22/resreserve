@@ -1,7 +1,12 @@
 import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
 
 import { CALENDAR_DISPLAY_TIMEZONE } from "@/lib/calendar/calendar-constants";
-import { isYearMonthBefore, ymdToStartOfDay } from "@/lib/calendar/week";
+import {
+  addCalendarDaysYmd,
+  calendarYmd,
+  isYearMonthBefore,
+  ymdToStartOfDay,
+} from "@/lib/calendar/week";
 import { PUBLIC_AVAILABILITY_CATEGORY_LABELS } from "@/lib/public/availability-category-labels";
 
 const TZ = CALENDAR_DISPLAY_TIMEZONE;
@@ -188,7 +193,7 @@ export function isYearMonthQueryAbsent(
 }
 
 /** 外部公開の新規予約受付停止。確認作業中は false。再開時は true に戻す */
-export const EXTERNAL_BOOKING_PAUSE_ENABLED = true;
+export const EXTERNAL_BOOKING_PAUSE_ENABLED = false;
 
 /** 外部公開の新規予約受付を一時停止する開始年月（この月以降） */
 export const EXTERNAL_BOOKING_PAUSE_FROM = {
@@ -214,6 +219,28 @@ export function isExternalBookingPausedYearMonth(ym: {
 export function isExternalBookingPausedYmd(ymd: string): boolean {
   if (!EXTERNAL_BOOKING_PAUSE_ENABLED) return false;
   return ymd >= EXTERNAL_BOOKING_PAUSE_FROM_YMD;
+}
+
+/**
+ * 公開予約の最短リード日数。
+ * 当日を含む1週間先（当日〜当日+7日）は不可とし、その翌日から受付する。
+ */
+export const PUBLIC_BOOKING_MIN_LEAD_DAYS = 8;
+
+export const PUBLIC_BOOKING_LEAD_TIME_MESSAGE =
+  "当日を含む1週間先までのご予約は受け付けていません。";
+
+/** 公開予約を受け付ける最も早い暦日（Asia/Tokyo） */
+export function getPublicBookingEarliestYmd(now = new Date()): string {
+  return addCalendarDaysYmd(calendarYmd(now), PUBLIC_BOOKING_MIN_LEAD_DAYS);
+}
+
+/** 公開予約の受付開始日より前なら true（過去日・当日を含む1週間先まで） */
+export function isPublicBookingTooSoonYmd(
+  ymd: string,
+  now = new Date(),
+): boolean {
+  return ymd < getPublicBookingEarliestYmd(now);
 }
 
 /** DB 行からカテゴリ label を収集 */

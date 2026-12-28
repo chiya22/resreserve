@@ -11,7 +11,9 @@ import { sendBookingRequestNotification } from "@/lib/email/send-booking-request
 import { CALENDAR_DISPLAY_TIMEZONE } from "@/lib/calendar/calendar-constants";
 import {
   EXTERNAL_BOOKING_PAUSE_MESSAGE,
+  PUBLIC_BOOKING_LEAD_TIME_MESSAGE,
   isExternalBookingPausedYmd,
+  isPublicBookingTooSoonYmd,
 } from "@/lib/public/availability-status";
 import { err, ok, type Result } from "@/types/result";
 
@@ -44,6 +46,10 @@ async function assertBookableDay(
 
   if (isPastDateInTokyo(input.reservation_date)) {
     return err("過去の日付には予約依頼できません");
+  }
+
+  if (isPublicBookingTooSoonYmd(input.reservation_date)) {
+    return err(PUBLIC_BOOKING_LEAD_TIME_MESSAGE);
   }
 
   if (isExternalBookingPausedYmd(input.reservation_date)) {

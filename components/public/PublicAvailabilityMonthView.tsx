@@ -16,8 +16,11 @@ import type { PublicMonthlyAvailability } from "@/lib/data/public-availability";
 import {
   EXTERNAL_BOOKING_PAUSE_MESSAGE,
   PUBLIC_AVAILABILITY_MARK_LEGEND,
+  PUBLIC_BOOKING_LEAD_TIME_MESSAGE,
+  getPublicBookingEarliestYmd,
   isExternalBookingPausedYearMonth,
   isExternalBookingPausedYmd,
+  isPublicBookingTooSoonYmd,
   publicAvailabilityMarkLabel,
   type PublicAvailabilityMark,
 } from "@/lib/public/availability-status";
@@ -109,6 +112,10 @@ export function PublicAvailabilityMonthView({
   const isBookingPausedForView = isExternalBookingPausedYearMonth(
     viewingYearMonth,
   );
+  const earliestBookableYmd = useMemo(
+    () => getPublicBookingEarliestYmd(now),
+    [now],
+  );
   const canGoPrevMonth = !isYearMonthBefore(
     calendarYearMonth(addCalendarMonths(monthAnchor, -1)),
     currentYearMonth,
@@ -182,7 +189,11 @@ export function PublicAvailabilityMonthView({
           >
             {EXTERNAL_BOOKING_PAUSE_MESSAGE}
           </p>
-        ) : null}
+        ) : (
+          <p className="text-center text-[12px] leading-relaxed text-text-secondary">
+            {PUBLIC_BOOKING_LEAD_TIME_MESSAGE}
+          </p>
+        )}
         <ul className="flex flex-row flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[11px] text-text-secondary">
           {PUBLIC_AVAILABILITY_MARK_LEGEND.map((item) => (
             <li key={item.mark} className="flex items-center gap-1.5">
@@ -237,17 +248,17 @@ export function PublicAvailabilityMonthView({
                 const { year, month } = calendarYearMonth(date);
                 const dayNum = calendarDayOfMonth(date);
                 const mark = inMonth ? availability.days[dayKey] : undefined;
-                // 今日以前は予約依頼不可（当日は可）。比較は Asia/Tokyo の暦日キー。
-                const isPastDay = dayKey < localDateKey(now);
-                const isOnOrBeforeToday = dayKey <= localDateKey(now);
+                // 当日を含む1週間先までは予約依頼不可。比較は Asia/Tokyo の暦日キー。
+                const isTooSoon = isPublicBookingTooSoonYmd(dayKey, now);
                 const isClickable =
                   inMonth &&
                   !isClosedDay &&
-                  !isPastDay &&
+                  !isTooSoon &&
                   !isExternalBookingPausedYmd(dayKey) &&
                   isBookingRequestMark(mark);
                 const mutedPastContent =
-                  inMonth && (isOnOrBeforeToday || isBookingPausedForView)
+                  inMonth &&
+                  (dayKey < earliestBookableYmd || isBookingPausedForView)
                     ? "opacity-40"
                     : "";
 
