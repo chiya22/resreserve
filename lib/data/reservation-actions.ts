@@ -21,6 +21,7 @@ import {
   notifyReservationCreated,
   notifyReservationUpdated,
 } from "@/lib/email/send-reservation-owner-notification";
+import { scheduleGoogleCalendarSync } from "@/lib/google-calendar/sync-reservation";
 import { err, ok, type Result } from "@/types/result";
 import type { ReservationUpdate, ReservationWithTable } from "@/types";
 
@@ -94,6 +95,8 @@ export async function createReservation(
   }
 
   const created = data as ReservationWithTable;
+  // 後続のカテゴリ同期が失敗しても予約自体は作成済みのため、先に予約しておく
+  scheduleGoogleCalendarSync(created.id);
   const syncResult = await syncReservationCategoryAssignments(
     supabase,
     created.id,
@@ -216,6 +219,8 @@ export async function updateReservation(
       return err("予約の更新に失敗しました");
     }
 
+    scheduleGoogleCalendarSync(id);
+
     if (!categoryIdsToSync) {
       revalidatePath("/calendar");
       const typed = data as ReservationWithTable;
@@ -234,6 +239,7 @@ export async function updateReservation(
     if (!syncResult.ok) {
       return err(syncResult.error);
     }
+    if (Object.keys(patch).length === 0) scheduleGoogleCalendarSync(id);
   }
 
   const { data: refetched, error: refetchError } = await supabase
@@ -285,6 +291,7 @@ export async function cancelReservation(
   }
 
   revalidatePath("/calendar");
+  scheduleGoogleCalendarSync(id);
   const actor = await getCurrentStaff();
   queueOwnerNotify(notifyReservationCancelled(before, actor));
   return ok(undefined);

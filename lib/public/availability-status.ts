@@ -193,7 +193,7 @@ export function isYearMonthQueryAbsent(
 }
 
 /** 外部公開の新規予約受付停止。確認作業中は false。再開時は true に戻す */
-export const EXTERNAL_BOOKING_PAUSE_ENABLED = false;
+export const EXTERNAL_BOOKING_PAUSE_ENABLED = true;
 
 /** 外部公開の新規予約受付を一時停止する開始年月（この月以降） */
 export const EXTERNAL_BOOKING_PAUSE_FROM = {

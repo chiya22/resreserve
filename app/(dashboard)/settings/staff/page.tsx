@@ -2,9 +2,11 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 
+import { GoogleCalendarSyncPanel } from '@/components/settings/GoogleCalendarSyncPanel'
 import { StaffAccountsManager } from '@/components/settings/StaffAccountsManager'
 import { getCurrentStaff } from '@/lib/data/auth'
 import { listStaffAccounts } from '@/lib/data/staff'
+import { isGoogleCalendarConfigured } from '@/lib/google-calendar/client'
 
 export const metadata: Metadata = {
   title: 'スタッフアカウント | 予約管理',
@@ -44,6 +46,7 @@ export default async function SettingsStaffPage() {
         </div>
       </div>
       <StaffAccountsManager staff={accounts} currentUserId={me.user_id} />
+      <GoogleCalendarSyncPanel isConfigured={isGoogleCalendarConfigured()} />
     </div>
   )
 }
