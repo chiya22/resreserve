@@ -42,8 +42,10 @@ describe("shouldSyncReservationToGoogleCalendar", () => {
 });
 
 describe("toGoogleCalendarEvent", () => {
-  it("形式・人数・顧客名をタイトルにする", () => {
-    expect(toGoogleCalendarEvent(reservation).summary).toBe("着席 4名 田中様");
+  it("タイトル先頭に ◆ を付け、形式・人数・顧客名を続ける", () => {
+    expect(toGoogleCalendarEvent(reservation).summary).toBe(
+      "◆着席 4名 田中様",
+    );
   });
 
   it("開始・終了時刻を東京のタイムゾーン付きで設定する", () => {

@@ -13,7 +13,7 @@ const { privateKey } = generateKeyPairSync("rsa", {
 const event: GoogleCalendarEvent = {
   id: "abc123",
   status: "confirmed",
-  summary: "着席 2名 田中様",
+  summary: "◆着席 2名 田中様",
   description: "",
   start: { dateTime: "2027-01-10T09:00:00.000Z", timeZone: "Asia/Tokyo" },
   end: { dateTime: "2027-01-10T11:00:00.000Z", timeZone: "Asia/Tokyo" },

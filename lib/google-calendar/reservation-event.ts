@@ -58,7 +58,7 @@ export function toGoogleCalendarEvent(
   return {
     id: toGoogleCalendarEventId(row.id),
     status: "confirmed",
-    summary: `${seating} ${row.party_size}名 ${row.customer_name}`,
+    summary: `◆${seating} ${row.party_size}名 ${row.customer_name}`,
     description: buildDescription(row),
     start: toDateTime(row.start_at),
     end: toDateTime(row.end_at),
